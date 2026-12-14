@@ -305,7 +305,7 @@
 .pricing-cards .pricing-cards-dots {
   display: flex;
   justify-content: center;
-  gap: 8px;
+  gap: 0;
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
@@ -315,19 +315,30 @@
   display: none;
 }
 
+/* the dot is 8px, the button around it is 24px so it is easy to tap (WCAG target size) */
 .pricing-cards .pricing-cards-dots button {
-  display: block;
-  width: 8px;
-  height: 8px;
-  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -8px 0;
   border: 0;
   border-radius: 50%;
   padding: 0;
-  background-color: #d9c2e6;
+  background-color: transparent;
   cursor: pointer;
 }
 
-.pricing-cards .pricing-cards-dots button[aria-current='true'] {
+.pricing-cards .pricing-cards-dots button::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #d9c2e6;
+}
+
+.pricing-cards .pricing-cards-dots button[aria-current='true']::before {
   background-color: var(--vivo-purple);
 }
 

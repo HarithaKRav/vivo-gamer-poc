@@ -1,5 +1,5 @@
 import { decorateIcons } from '../../scripts/aem.js';
-import { moveInstrumentation } from '../../scripts/scripts.js';
+import { moveInstrumentation, optimizePicture } from '../../scripts/scripts.js';
 
 // number of app logos shown in the card before the "+N" counter
 const VISIBLE_APPS = 3;
@@ -372,7 +372,15 @@ export default function decorate(block) {
   const labels = readLabels(labelsRow);
   const includedApps = findIncludedApps(block);
   const appRows = includedApps ? [...includedApps.children] : legacyAppRows;
-  const apps = appRows.map(parseApp).filter((app) => app.picture || app.name);
+  const apps = appRows.map(parseApp).filter((app) => app.picture || app.name)
+    // the cards and the drawer show the logos at most 35px: use small copies of the pictures,
+    // the authored ones stay in the Included Apps block
+    .map((app) => {
+      if (!app.picture) return app;
+      const wrapper = document.createElement('div');
+      wrapper.append(app.picture.cloneNode(true));
+      return { ...app, picture: optimizePicture(wrapper.firstElementChild, [{ width: '80' }]) };
+    });
   const content = [];
   if (headingRow && headingRow.textContent.trim()) content.push(buildHeading(headingRow));
 

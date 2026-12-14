@@ -1,4 +1,11 @@
-import { moveInstrumentation } from '../../scripts/scripts.js';
+import {
+  moveInstrumentation, optimizePicture, prioritizeImage, isAboveTheFold,
+} from '../../scripts/scripts.js';
+
+// campaign image: full width (max 540px) on mobile, at most 543px wide on tablet and desktop
+const IMAGE_BREAKPOINTS = [{ media: '(min-width: 768px)', width: '1100' }, { width: '750' }];
+// benefit icons are shown at 50px
+const ICON_BREAKPOINTS = [{ width: '100' }];
 
 /**
  * Hero Banner: dark campaign banner with eyebrow, heading, a list of benefits and an image.
@@ -23,6 +30,7 @@ export default function decorate(block) {
       if (picture) {
         picture.classList.add('hero-banner-benefit-icon');
         li.append(picture);
+        optimizePicture(picture, ICON_BREAKPOINTS);
       }
       const text = document.createElement('div');
       text.className = 'hero-banner-benefit-text';
@@ -47,6 +55,11 @@ export default function decorate(block) {
 
   if (benefits.children.length) content.append(benefits);
   block.replaceChildren(content);
-  if (media.children.length) block.append(media);
-  else block.classList.add('no-image');
+  if (media.children.length) {
+    // the campaign image is the LCP element when the banner is at the top of the page
+    const eager = isAboveTheFold(block);
+    const picture = optimizePicture(media.querySelector('picture'), IMAGE_BREAKPOINTS, eager);
+    if (eager) prioritizeImage(picture.querySelector('img'));
+    block.append(media);
+  } else block.classList.add('no-image');
 }

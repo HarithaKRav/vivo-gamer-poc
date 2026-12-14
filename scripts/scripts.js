@@ -10,7 +10,14 @@ import {
   loadSections,
   loadCSS,
   toClassName,
+  createOptimizedPicture,
 } from './aem.js';
+
+/**
+ * Blocks that hold the page's largest above-the-fold image (the LCP element).
+ * When one of them is in the first two sections, those sections are loaded eagerly.
+ */
+const LCP_BLOCKS = ['hero-banner'];
 
 /**
  * The site's Content-Security-Policy requires Trusted Types (require-trusted-types-for 'script').
@@ -64,6 +71,102 @@ export function moveInstrumentation(from, to) {
       .map(({ nodeName }) => nodeName)
       .filter((attr) => attr.startsWith('data-aue-') || attr.startsWith('data-richtext-')),
   );
+}
+
+/**
+ * Replaces an authored picture with one whose renditions match the size it is displayed at,
+ * so small icons and logos don't download the default 750px / 2000px renditions.
+ * Only images served by Edge Delivery (media_ urls on this origin) are resized; others, e.g.
+ * images in the Universal Editor, are left untouched.
+ * @param {Element} picture The picture element
+ * @param {Object[]} breakpoints Breakpoints and rendition widths, see createOptimizedPicture
+ * @param {Boolean} eager Whether the image is needed for LCP
+ * @returns {Element} The picture that is now in place of the given one
+ */
+export function optimizePicture(picture, breakpoints, eager = false) {
+  const img = picture?.querySelector('img');
+  if (!img) return picture;
+  let url;
+  try {
+    url = new URL(img.getAttribute('src'), window.location.href);
+  } catch (e) {
+    return picture;
+  }
+  if (url.origin !== window.location.origin || !url.pathname.includes('/media_')) {
+    if (eager) img.setAttribute('loading', 'eager');
+    return picture;
+  }
+
+  const optimized = createOptimizedPicture(url.href, img.alt, eager, breakpoints);
+  const optimizedImg = optimized.querySelector('img');
+  ['width', 'height', 'title'].forEach((attr) => {
+    if (img.hasAttribute(attr)) optimizedImg.setAttribute(attr, img.getAttribute(attr));
+  });
+  if (picture.className) optimized.className = picture.className;
+  moveInstrumentation(picture, optimized);
+  moveInstrumentation(img, optimizedImg);
+  picture.replaceWith(optimized);
+  return optimized;
+}
+
+/**
+ * Marks the image as the page's LCP image, so the browser fetches it right away.
+ * @param {Element} img The image element
+ */
+export function prioritizeImage(img) {
+  if (!img) return;
+  img.setAttribute('loading', 'eager');
+  img.setAttribute('fetchpriority', 'high');
+}
+
+/**
+ * Whether the block is in one of the first sections, i.e. likely above the fold.
+ * @param {Element} block The block element
+ * @param {Number} count The number of sections that count as above the fold
+ */
+export function isAboveTheFold(block, count = 2) {
+  const section = block.closest('.section');
+  if (!section?.parentElement) return false;
+  const sections = [...section.parentElement.querySelectorAll(':scope > .section')];
+  const index = sections.indexOf(section);
+  return index > -1 && index < count;
+}
+
+/**
+ * Waits for the LCP image of the section: a prioritized image if there is one, the first image
+ * otherwise.
+ * @param {Element} section The section element
+ */
+async function waitForLcpImage(section) {
+  const prioritized = section.querySelector('img[fetchpriority="high"]');
+  if (!prioritized) {
+    await waitForFirstImage(section);
+    return;
+  }
+  await new Promise((resolve) => {
+    if (prioritized.complete) {
+      resolve();
+      return;
+    }
+    prioritized.addEventListener('load', resolve);
+    prioritized.addEventListener('error', resolve);
+  });
+}
+
+/**
+ * Loads the sections needed for LCP: the first section, and the second one too if it holds the
+ * LCP block (e.g. when a slim announcement banner is the first section).
+ * @param {Element} main The main element
+ */
+async function loadEagerSections(main) {
+  const sections = [...main.querySelectorAll(':scope > div.section')];
+  if (!sections.length) return;
+  const selector = LCP_BLOCKS.map((name) => `.${name}`).join(',');
+  const last = Math.max(sections.slice(0, 2).findIndex((s) => s.querySelector(selector)), 0);
+  for (let i = 0; i <= last; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await loadSection(sections[i], i === last ? waitForLcpImage : null);
+  }
 }
 
 /**
@@ -165,7 +268,7 @@ async function loadEager(doc) {
   if (main) {
     decorateMain(main);
     document.body.classList.add('appear');
-    await loadSection(main.querySelector('.section'), waitForFirstImage);
+    await loadEagerSections(main);
   }
 
   try {

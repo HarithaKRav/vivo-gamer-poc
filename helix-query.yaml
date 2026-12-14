@@ -6,6 +6,12 @@ indices:
       - '/**'
     exclude:
       - '/**.json'
+      # header and footer fragments are not pages: keep them out of the index and the sitemap
+      - '/nav'
+      - '/footer'
+      - '/**/nav'
+      - '/**/footer'
+      - '/fragments/**'
     target: /query-index.json
     properties:
       lastModified:
