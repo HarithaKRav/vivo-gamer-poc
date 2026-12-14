@@ -20,6 +20,28 @@
         "name": "keywords",
         "multi": true,
         "label": "Keywords"
+      },
+      {
+        "component": "select",
+        "valueType": "string",
+        "name": "robots",
+        "label": "Search Engines",
+        "description": "Whether search engines may show this page. Hidden pages are also left out of the sitemap.",
+        "value": "index, follow",
+        "options": [
+          {
+            "name": "Show in search results",
+            "value": "index, follow"
+          },
+          {
+            "name": "Hide from search results",
+            "value": "noindex, follow"
+          },
+          {
+            "name": "Hide from search results and don't follow links",
+            "value": "noindex, nofollow"
+          }
+        ]
       }
     ]
   },
